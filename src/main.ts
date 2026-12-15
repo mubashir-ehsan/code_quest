@@ -99,11 +99,15 @@ function ensureEditor(): void {
     tabSize: 4,
     wordWrap: 'on',
   });
+  new ResizeObserver(() => editor?.layout()).observe($('editor'));
+  window.addEventListener('resize', () => editor?.layout());
 }
 
 function openTerminal(mission: Mission = currentMission): void {
   if (!playing) return;
   currentMission = mission;
+  // Show the panel first so Monaco gets real dimensions when it is created.
+  $('terminal').classList.remove('hidden');
   ensureEditor();
   editor!.setValue(mission.starter);
   $('terminal-title').textContent = `${mission.id}. ${mission.title}`;

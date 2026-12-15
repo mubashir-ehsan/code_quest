@@ -101,3 +101,9 @@ kbd { display: inline-block; font: 700 11px var(--mono); padding: 3px 7px; borde
   .terminal-card { height: 94vh; }
   .controls-hint { display: none; }
 }
+
+@media (max-width: 900px) {
+  .terminal-center { min-height: 430px; }
+  #editor { height: 320px; min-height: 320px; flex: none; }
+  .terminal-body > aside { max-height: none; }
+}
