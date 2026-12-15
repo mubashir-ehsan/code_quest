@@ -116,11 +116,13 @@ function openTerminal(mission: Mission = currentMission): void {
   $('mission-functions').innerHTML = mission.functions.map((f) => `<code>${f}()</code>`).join('');
   $('hint-text').classList.add('hidden');
   $('console-output').textContent = '';
-  $('mission-status').textContent = 'Write your C++ program, then press RUN.';
+  $('mission-status').textContent = 'Learn the concept, then write your C++ program and press RUN.';
   $('mission-status').className = 'mission-status';
-  $('terminal').classList.remove('hidden');
+  $('lesson-title').textContent = mission.concept;
+  $('lesson-text').textContent = `${mission.explanation} ${mission.instructions}`;
+  $('lesson-overlay').classList.remove('hidden');
   audio.play('ui');
-  setTimeout(() => editor?.layout(), 50);
+  requestAnimationFrame(() => editor?.layout());
   gameplayStop();
 }
 
@@ -176,6 +178,17 @@ function showCompletion(mission: Mission): void {
   $('complete-explanation').textContent = mission.explanation;
   $('complete-reward').textContent = `+${mission.reward.xp} XP  ·  +${mission.reward.crystals} 💎`;
   $('complete-panel').classList.remove('hidden');
+  advanceTimer = window.setTimeout(advanceAfterCompletion, 4500);
+}
+
+let advanceTimer: number | undefined;
+function advanceAfterCompletion(): void {
+  window.clearTimeout(advanceTimer);
+  $('complete-panel').classList.add('hidden');
+  const next = getMission(currentMission.id + 1);
+  if (next && next.id <= progression.unlocked) openTerminal(next);
+  else closeTerminal();
+  gameplayStart();
 }
 
 function renderMissionBoard(): void {
@@ -235,6 +248,11 @@ function bindUI(): void {
   $('btn-new').onclick = () => beginGame(false);
   $('btn-continue').onclick = () => beginGame(true);
   $('terminal-close').onclick = closeTerminal;
+  $('start-coding').onclick = () => {
+    $('lesson-overlay').classList.add('hidden');
+    requestAnimationFrame(() => editor?.layout());
+    toast('Now write your C++ solution and press RUN.', 'info');
+  };
   $('run-btn').onclick = runCode;
   $('reset-btn').onclick = () => editor?.setValue(currentMission.starter);
   $('clear-btn').onclick = () => editor?.setValue('');
@@ -243,8 +261,8 @@ function bindUI(): void {
     $('hint-text').classList.remove('hidden');
   };
   $('complete-continue').onclick = () => {
-    $('complete-panel').classList.add('hidden');
-    gameplayStart();
+    window.clearTimeout(advanceTimer);
+    advanceAfterCompletion();
   };
   $('resume-btn').onclick = () => togglePanel('pause-panel');
   document.querySelectorAll('.close-panel').forEach((b) => {

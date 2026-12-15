@@ -107,3 +107,9 @@ kbd { display: inline-block; font: 700 11px var(--mono); padding: 3px 7px; borde
   #editor { height: 320px; min-height: 320px; flex: none; }
   .terminal-body > aside { max-height: none; }
 }
+
+.lesson-overlay { position:absolute; inset:0; z-index:5; display:grid; place-items:center; background:rgba(6,14,22,.94); border-radius:10px; }
+.lesson-card { max-width:520px; text-align:center; padding:26px; }
+.lesson-card h3 { font-size:22px; margin:8px 0 14px; color:var(--cyan); }
+.lesson-card p { font-size:14px; line-height:1.7; color:#c2d7e6; margin:0 0 22px; }
+.terminal-center { position:relative; }
