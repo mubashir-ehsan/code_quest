@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+  <title>CODE QUEST — Open World C++ Adventure</title>
+  <link rel="stylesheet" href="/src/ui/styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="loading" class="screen"><div class="loader-card"><div class="spinner"></div><h2>Loading Green Valley</h2><p id="loading-text">Preparing the world…</p></div></div>
+
+  <div id="main-menu" class="screen hidden">
+    <div class="menu-card">
+      <div class="eyebrow">OPEN WORLD C++ ADVENTURE</div>
+      <h1>CODE <span>QUEST</span></h1>
+      <p class="tagline">Explore. Code. Discover. Restore.</p>
+      <div class="menu-actions">
+        <button id="btn-new" class="btn primary">New Game</button>
+        <button id="btn-continue" class="btn ghost hidden">Continue</button>
+      </div>
+      <div class="menu-help">WASD move · Mouse look · <kbd>C</kbd> code · <kbd>E</kbd> interact · <kbd>Tab</kbd> missions</div>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-panel stats">
+        <span class="level">LV <b id="hud-level">1</b></span>
+        <span class="xp">XP <b id="hud-xp">0</b></span>
+        <span class="crystal">💎 <b id="hud-crystals">0</b></span>
+      </div>
+      <div class="hud-panel mission-mini">
+        <small>ACTIVE MISSION</small>
+        <b id="hud-mission">Wake Up, Q-BOT</b>
+      </div>
+    </div>
+    <div id="interact-prompt" class="hidden"><kbd>E</kbd><span id="prompt-text"></span></div>
+    <div id="toasts"></div>
+    <div class="hud-bottom">
+      <div class="hud-panel controls-hint">WASD Move · Shift Sprint · Space Jump · E Interact · C Code · Tab Missions · I Inventory · M Map · Esc Pause</div>
+    </div>
+  </div>
+
+  <div id="terminal" class="overlay hidden">
+    <div class="terminal-card">
+      <div class="terminal-head">
+        <div><small>CODING TERMINAL</small><h2 id="terminal-title">Mission</h2></div>
+        <button id="terminal-close" class="btn ghost small">Close</button>
+      </div>
+      <div class="terminal-body">
+        <aside class="terminal-left">
+          <h3>Objective</h3>
+          <p id="mission-instructions"></p>
+          <h3>Concept</h3>
+          <p id="mission-concept" class="accent-text"></p>
+          <h3>Available functions</h3>
+          <div id="mission-functions" class="fn-list"></div>
+          <button id="hint-btn" class="btn ghost small">Hint</button>
+          <div id="hint-text" class="hidden"></div>
+        </aside>
+        <div class="terminal-center">
+          <div id="editor"></div>
+          <div class="editor-actions">
+            <button id="run-btn" class="btn primary">▶ RUN</button>
+            <button id="reset-btn" class="btn ghost small">Reset</button>
+            <button id="clear-btn" class="btn ghost small">Clear</button>
+          </div>
+        </div>
+        <aside class="terminal-right">
+          <h3>Preview</h3>
+          <div class="preview-box">
+            <div class="preview-grid"></div>
+            <p>Q-BOT executes your program in the world.</p>
+          </div>
+          <h3>Console</h3>
+          <pre id="console-output"></pre>
+        </aside>
+      </div>
+      <div id="mission-status" class="mission-status"></div>
+    </div>
+  </div>
+
+  <div id="mission-board" class="overlay hidden"><div class="panel-card"><h2>Mission Board</h2><div id="mission-list"></div><button class="btn ghost small close-panel">Close</button></div></div>
+  <div id="inventory-panel" class="overlay hidden"><div class="panel-card"><h2>Inventory</h2><div id="inventory-list"></div><button class="btn ghost small close-panel">Close</button></div></div>
+  <div id="map-panel" class="overlay hidden"><div class="panel-card"><h2>World Map — Green Valley</h2><div id="world-map"></div><button class="btn ghost small close-panel">Close</button></div></div>
+  <div id="pause-panel" class="overlay hidden"><div class="panel-card"><h2>Paused</h2><button id="resume-btn" class="btn primary">Resume</button></div></div>
+  <div id="complete-panel" class="overlay hidden"><div class="panel-card complete-card"><div class="eyebrow">MISSION COMPLETE</div><h2 id="complete-title"></h2><p id="complete-explanation"></p><div id="complete-reward"></div><button id="complete-continue" class="btn primary">Continue</button></div></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

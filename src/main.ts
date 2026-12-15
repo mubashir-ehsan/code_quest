@@ -1,0 +1,278 @@
+import * as monaco from 'monaco-editor';
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+import { Game } from './game/Game';
+import { runCpp } from './coding/engine';
+import { MISSIONS, getMission, simulate, type Mission } from './missions/missions';
+import { Progression } from './progression/Progression';
+import { audio } from './audio/Audio';
+import { gameplayStart, gameplayStop, happyTime, initCrazyGames } from './platform/crazygames';
+
+(self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
+  getWorker: () => new EditorWorker(),
+};
+
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+const progression = new Progression();
+let editor: monaco.editor.IStandaloneCodeEditor | null = null;
+let currentMission: Mission = getMission(progression.currentMission) ?? MISSIONS[0];
+let playing = false;
+
+const game = new Game($<HTMLCanvasElement>('game-canvas'));
+
+function toast(text: string, kind: 'good' | 'warn' | 'info' = 'info'): void {
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+
+async function boot(): Promise<void> {
+  game.onToast = (t, k) => toast(t, k === 'warn' ? 'warn' : k === 'good' ? 'good' : 'info');
+  game.onInteractPrompt = (label) => {
+    const p = $('interact-prompt');
+    p.classList.toggle('hidden', !label);
+    if (label) $('prompt-text').textContent = label;
+  };
+
+  await game.init();
+  game.start();
+  game.interactables.find((i) => i.id === 'terminal')!.action = () => openTerminal();
+  game.interactables.find((i) => i.id === 'generator')!.action = () => openTerminal();
+  game.interactables.find((i) => i.id === 'gate')!.action = () => openTerminal();
+
+  $('loading').classList.add('hidden');
+  $('main-menu').classList.remove('hidden');
+  if (progression.hasSave()) $('btn-continue').classList.remove('hidden');
+  initCrazyGames();
+}
+
+function beginGame(continueSave: boolean): void {
+  audio.init();
+  if (continueSave) progression.load();
+  currentMission = getMission(progression.currentMission) ?? MISSIONS[0];
+  playing = true;
+  $('main-menu').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  updateHUD();
+  gameplayStart();
+  toast('Q-BOT is waiting at the coding terminal. Press E or C.', 'info');
+}
+
+function updateHUD(): void {
+  $('hud-level').textContent = String(progression.level);
+  $('hud-xp').textContent = String(progression.xp);
+  $('hud-crystals').textContent = String(progression.crystals);
+  $('hud-mission').textContent = `${currentMission.id}. ${currentMission.title}`;
+}
+
+function ensureEditor(): void {
+  if (editor) return;
+  monaco.editor.defineTheme('code-quest', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'keyword', foreground: '5fd6f5' },
+      { token: 'string', foreground: 'ffd166' },
+      { token: 'number', foreground: 'c792ea' },
+      { token: 'comment', foreground: '6b8092', fontStyle: 'italic' },
+    ],
+    colors: {
+      'editor.background': '#08131e',
+      'editorLineNumber.foreground': '#466078',
+      'editor.lineHighlightBackground': '#102334',
+    },
+  });
+  editor = monaco.editor.create($('editor'), {
+    value: currentMission.starter,
+    language: 'cpp',
+    theme: 'code-quest',
+    fontSize: 13,
+    lineNumbers: 'on',
+    automaticLayout: true,
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    tabSize: 4,
+    wordWrap: 'on',
+  });
+}
+
+function openTerminal(mission: Mission = currentMission): void {
+  if (!playing) return;
+  currentMission = mission;
+  ensureEditor();
+  editor!.setValue(mission.starter);
+  $('terminal-title').textContent = `${mission.id}. ${mission.title}`;
+  $('mission-instructions').textContent = mission.instructions;
+  $('mission-concept').textContent = mission.concept;
+  $('mission-functions').innerHTML = mission.functions.map((f) => `<code>${f}()</code>`).join('');
+  $('hint-text').classList.add('hidden');
+  $('console-output').textContent = '';
+  $('mission-status').textContent = 'Write your C++ program, then press RUN.';
+  $('mission-status').className = 'mission-status';
+  $('terminal').classList.remove('hidden');
+  audio.play('ui');
+  setTimeout(() => editor?.layout(), 50);
+  gameplayStop();
+}
+
+function closeTerminal(): void {
+  $('terminal').classList.add('hidden');
+  gameplayStart();
+}
+
+function runCode(): void {
+  if (!editor) return;
+  const source = editor.getValue();
+  audio.play('run');
+  const result = runCpp(source, currentMission.functions, {
+    energy: 42,
+    distanceToObjective: () => 10,
+    message: (t) => toast(t, 'good'),
+  });
+
+  const lines = [...result.output];
+  if (!result.ok) {
+    for (const e of result.errors) lines.push(`ERROR (line ${e.line}): ${e.message}`);
+    $('console-output').textContent = lines.join('\n') || 'No output.';
+    $('mission-status').textContent = 'Program has errors. Read the message and try again.';
+    $('mission-status').className = 'mission-status error';
+    audio.play('error');
+    return;
+  }
+  lines.push(`Program finished: ${result.steps} instructions, ${result.calls.length} game commands.`);
+  $('console-output').textContent = lines.join('\n');
+  $('mission-status').textContent = 'Executing Q-BOT program…';
+
+  const simulated = simulate(result.calls);
+  const success = currentMission.success(result, simulated);
+  game.playProgram(result.calls.map((c) => ({ name: c.name, args: c.args })), () => {
+    if (success) {
+      const alreadyDone = progression.completed.has(currentMission.id);
+      progression.complete(currentMission);
+      updateHUD();
+      happyTime();
+      if (!alreadyDone) showCompletion(currentMission);
+      $('mission-status').textContent = 'Mission complete!';
+      $('mission-status').className = 'mission-status success';
+      audio.play('success');
+    } else {
+      $('mission-status').textContent = `Not quite. ${currentMission.explanation} Try: ${currentMission.hints[0]}`;
+      $('mission-status').className = 'mission-status warn';
+    }
+  });
+}
+
+function showCompletion(mission: Mission): void {
+  $('complete-title').textContent = mission.title;
+  $('complete-explanation').textContent = mission.explanation;
+  $('complete-reward').textContent = `+${mission.reward.xp} XP  ·  +${mission.reward.crystals} 💎`;
+  $('complete-panel').classList.remove('hidden');
+}
+
+function renderMissionBoard(): void {
+  const list = $('mission-list');
+  const unlocked = progression.unlocked;
+  list.innerHTML = MISSIONS.map((m) => {
+    const done = progression.completed.has(m.id);
+    const locked = m.id > unlocked;
+    return `<div class="mission-row ${done ? 'done' : ''}" data-id="${m.id}">
+      <div><small>${m.region} · ${m.difficulty}</small><b>${m.id}. ${m.title}</b></div>
+      <div>${done ? '✓ Complete' : locked ? '🔒 Locked' : `<button class="btn ghost small open-mission" data-id="${m.id}">Start</button>`}</div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll<HTMLButtonElement>('.open-mission').forEach((btn) => {
+    btn.onclick = () => {
+      const m = getMission(Number(btn.dataset.id));
+      if (!m) return;
+      $('mission-board').classList.add('hidden');
+      openTerminal(m);
+    };
+  });
+}
+
+function renderInventory(): void {
+  $('inventory-list').innerHTML = `
+    <div class="mission-row"><span>💎 Energy crystals</span><b>${progression.crystals}</b></div>
+    <div class="mission-row"><span>🔧 Repair kits</span><b>${progression.inventory.repairKits}</b></div>
+    <div class="mission-row"><span>⚙️ Components</span><b>${progression.inventory.components}</b></div>
+    <div class="mission-row"><span>⭐ Level</span><b>${progression.level}</b></div>`;
+}
+
+function renderMap(): void {
+  const map = $('world-map');
+  map.innerHTML = `
+    <div class="map-dot player" style="left:50%;top:55%"></div>
+    <div class="map-dot" style="left:35%;top:58%" title="Generator"></div>
+    <div class="map-dot" style="left:47%;top:62%" title="Coding terminal"></div>
+    <div class="map-dot" style="left:50%;top:72%" title="Locked gate"></div>
+    <div class="map-dot locked" style="left:78%;top:30%" title="Locked region"></div>
+    <div class="mission-row" style="position:absolute;left:12px;bottom:10px;width:220px">Green Valley · ${progression.completed.size}/${MISSIONS.length} missions</div>`;
+}
+
+function togglePanel(id: string): void {
+  const panel = $(id);
+  const wasHidden = panel.classList.contains('hidden');
+  document.querySelectorAll('.overlay').forEach((o) => o.classList.add('hidden'));
+  if (wasHidden) {
+    panel.classList.remove('hidden');
+    if (id === 'mission-board') renderMissionBoard();
+    if (id === 'inventory-panel') renderInventory();
+    if (id === 'map-panel') renderMap();
+    gameplayStop();
+  } else gameplayStart();
+}
+
+function bindUI(): void {
+  $('btn-new').onclick = () => beginGame(false);
+  $('btn-continue').onclick = () => beginGame(true);
+  $('terminal-close').onclick = closeTerminal;
+  $('run-btn').onclick = runCode;
+  $('reset-btn').onclick = () => editor?.setValue(currentMission.starter);
+  $('clear-btn').onclick = () => editor?.setValue('');
+  $('hint-btn').onclick = () => {
+    $('hint-text').textContent = currentMission.hints.join('  •  ');
+    $('hint-text').classList.remove('hidden');
+  };
+  $('complete-continue').onclick = () => {
+    $('complete-panel').classList.add('hidden');
+    gameplayStart();
+  };
+  $('resume-btn').onclick = () => togglePanel('pause-panel');
+  document.querySelectorAll('.close-panel').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.overlay').forEach((o) => o.classList.add('hidden'));
+      gameplayStart();
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!playing) return;
+    if (!$('terminal').classList.contains('hidden')) {
+      if (e.code === 'Escape') closeTerminal();
+      return;
+    }
+    if (e.code === 'KeyC') { e.preventDefault(); openTerminal(); }
+    if (e.code === 'Tab') { e.preventDefault(); togglePanel('mission-board'); }
+    if (e.code === 'KeyI') togglePanel('inventory-panel');
+    if (e.code === 'KeyM') togglePanel('map-panel');
+    if (e.code === 'Escape') togglePanel('pause-panel');
+  });
+}
+
+bindUI();
+boot().catch((err) => {
+  console.error(err);
+  $('loading-text').textContent = `Failed to start: ${(err as Error).message}`;
+});
+
+// Debug handle for automated tests and development.
+(window as unknown as { CODE_QUEST: unknown }).CODE_QUEST = {
+  game, progression, openTerminal, runCode, MISSIONS, getMission,
+  get editor() { return editor; },
+  get mission() { return currentMission; },
+};
