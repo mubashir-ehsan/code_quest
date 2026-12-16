@@ -183,7 +183,7 @@ export class Game {
 
   private async loadQBot(): Promise<void> {
     try {
-      const result = await BABYLON.SceneLoader.ImportMeshAsync('', '/assets/models/', 'qbot.glb', this.scene);
+      const result = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/models/', 'qbot.glb', this.scene);
       const root = result.meshes.find((m) => m.name === '__root__') ?? result.meshes[0];
       root.parent = this.player;
       root.scaling.setAll(1.05);
