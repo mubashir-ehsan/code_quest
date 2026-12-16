@@ -20,6 +20,7 @@
       <div class="menu-actions">
         <button id="btn-new" class="btn primary">New Game</button>
         <button id="btn-continue" class="btn ghost hidden">Continue</button>
+        <button id="btn-path" class="btn ghost">Learning Path</button>
       </div>
       <div class="menu-help">WASD move · Mouse look · <kbd>C</kbd> code · <kbd>E</kbd> interact · <kbd>Tab</kbd> missions</div>
     </div>
@@ -40,7 +41,7 @@
     <div id="interact-prompt" class="hidden"><kbd>E</kbd><span id="prompt-text"></span></div>
     <div id="toasts"></div>
     <div class="hud-bottom">
-      <div class="hud-panel controls-hint">WASD Move · Shift Sprint · Space Jump · E Interact · C Code · Tab Missions · I Inventory · M Map · Esc Pause</div>
+      <div class="hud-panel controls-hint">WASD Move · Shift Sprint · Space Jump · E Interact · C Code · Tab Missions · I Inventory · M Map · L Learning Path · Esc Pause</div>
     </div>
   </div>
 
@@ -114,7 +115,33 @@
   <div id="mission-board" class="overlay hidden"><div class="panel-card"><h2>Mission Board</h2><div id="mission-list"></div><button class="btn ghost small close-panel">Close</button></div></div>
   <div id="inventory-panel" class="overlay hidden"><div class="panel-card"><h2>Inventory</h2><div id="inventory-list"></div><button class="btn ghost small close-panel">Close</button></div></div>
   <div id="map-panel" class="overlay hidden"><div class="panel-card"><h2>World Map — Green Valley</h2><div id="world-map"></div><button class="btn ghost small close-panel">Close</button></div></div>
-  <div id="pause-panel" class="overlay hidden"><div class="panel-card"><h2>Paused</h2><button id="resume-btn" class="btn primary">Resume</button></div></div>
+  <!-- ================= INTRO ================= -->
+<div id="intro-panel" class="overlay hidden">
+  <div class="intro-card">
+    <div class="eyebrow" id="intro-eyebrow">A WORLD LEFT BEHIND</div>
+    <div class="intro-art"><div class="planet"></div><div class="orbit"></div><div class="robot-silhouette">◉</div></div>
+    <h2 id="intro-title">The Network Went Silent</h2>
+    <p id="intro-text"></p>
+    <div id="intro-dots" class="intro-dots"></div>
+    <div class="intro-actions">
+      <button id="intro-back" class="btn ghost small">Back</button>
+      <button id="intro-next" class="btn primary">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LEARNING PATH ================= -->
+<div id="learning-path-panel" class="overlay hidden">
+  <div class="panel-card path-card">
+    <div class="eyebrow">YOUR C++ LEARNING JOURNEY</div>
+    <h2>Learning Path</h2>
+    <p class="path-subtitle">Six levels. One restored world. Each mission teaches one clear idea.</p>
+    <div id="learning-path" class="learning-path"></div>
+    <button class="btn ghost small close-panel">Close</button>
+  </div>
+</div>
+
+<div id="pause-panel" class="overlay hidden"><div class="panel-card"><h2>Paused</h2><button id="resume-btn" class="btn primary">Resume</button></div></div>
   <div id="complete-panel" class="overlay hidden"><div class="panel-card complete-card"><div class="eyebrow">MISSION COMPLETE</div><h2 id="complete-title"></h2><p id="complete-explanation"></p><div id="complete-reward"></div><button id="complete-continue" class="btn primary">Continue</button></div></div>
 
   <script type="module" src="/src/main.ts"></script>

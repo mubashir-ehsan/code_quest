@@ -57,16 +57,76 @@ async function boot(): Promise<void> {
   initCrazyGames();
 }
 
+const INTRO_SLIDES = [
+  { eyebrow: 'A WORLD LEFT BEHIND', title: 'The Network Went Silent', text: 'An advanced civilization vanished. Factories, towers and energy stations stand still. The world waits for someone who can speak the language of machines: C++.' },
+  { eyebrow: 'MEET Q-BOT', title: 'A Friend That Needs Instructions', text: 'You find a damaged exploration robot. Its body works, but its mind is blank. Every command you write becomes an action Q-BOT performs in the real world.' },
+  { eyebrow: 'YOUR QUEST', title: 'Learn. Program. Restore.', text: 'Follow the learning path: fundamentals, variables, conditions, loops, arrays and functions. Write code, pass quick quizzes, repair machines, and bring Green Valley back to life.' },
+];
+let introIndex = 0;
+
 function beginGame(continueSave: boolean): void {
   audio.init();
   if (continueSave) progression.load();
   currentMission = getMission(progression.currentMission) ?? MISSIONS[0];
+  if (!continueSave) {
+    introIndex = 0;
+    renderIntro();
+    $('intro-panel').classList.remove('hidden');
+    return;
+  }
+  startPlaying();
+}
+
+function startPlaying(): void {
+  $('intro-panel').classList.add('hidden');
   playing = true;
   $('main-menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   updateHUD();
   gameplayStart();
   toast('Q-BOT is waiting at the coding terminal. Press E or C.', 'info');
+}
+
+function renderIntro(): void {
+  const slide = INTRO_SLIDES[introIndex];
+  $('intro-eyebrow').textContent = slide.eyebrow;
+  $('intro-title').textContent = slide.title;
+  $('intro-text').textContent = slide.text;
+  $('intro-dots').innerHTML = INTRO_SLIDES.map((_, i) => `<i class="${i === introIndex ? 'active' : ''}"></i>`).join('');
+  $('intro-back').classList.toggle('hidden', introIndex === 0);
+  $('intro-next').textContent = introIndex === INTRO_SLIDES.length - 1 ? 'Begin Quest →' : 'Continue →';
+}
+
+const LEVELS = [
+  { icon: '◈', title: 'Fundamentals', desc: 'main() · cout · ;', ids: [1, 2] },
+  { icon: 'x', title: 'Variables', desc: 'int · float · string', ids: [3, 4] },
+  { icon: '◇', title: 'Conditions', desc: 'if · else', ids: [5] },
+  { icon: '↻', title: 'Loops', desc: 'for · while', ids: [6, 7] },
+  { icon: 'ƒ', title: 'Functions', desc: 'reuse code', ids: [9, 10, 12] },
+  { icon: '▦', title: 'Arrays', desc: 'indexed data', ids: [8, 11] },
+];
+
+function renderLearningPath(): void {
+  const currentLevel = currentMission.id;
+  $('learning-path').innerHTML = LEVELS.map((level) => {
+    const done = level.ids.filter((id) => progression.completed.has(id)).length;
+    const pct = Math.round((done / level.ids.length) * 100);
+    const state = pct === 100 ? 'done' : level.ids.includes(currentLevel) ? 'current' : '';
+    return `<div class="path-node ${state}">
+      <div class="path-icon">${level.icon}</div>
+      <b>${level.title}</b>
+      <small>${level.desc}</small>
+      <div class="path-bar"><i style="width:${pct}%"></i></div>
+      <small>${done}/${level.ids.length} missions</small>
+    </div>`;
+  }).join('');
+}
+
+function openLearningPath(): void {
+  renderLearningPath();
+  document.querySelectorAll('.overlay').forEach((o) => o.classList.add('hidden'));
+  $('learning-path-panel').classList.remove('hidden');
+  gameplayStop();
 }
 
 function updateHUD(): void {
@@ -339,6 +399,15 @@ function togglePanel(id: string): void {
 function bindUI(): void {
   $('btn-new').onclick = () => beginGame(false);
   $('btn-continue').onclick = () => beginGame(true);
+  $('btn-path').onclick = openLearningPath;
+  $('intro-next').onclick = () => {
+    audio.play('ui');
+    if (introIndex < INTRO_SLIDES.length - 1) { introIndex++; renderIntro(); }
+    else startPlaying();
+  };
+  $('intro-back').onclick = () => {
+    if (introIndex > 0) { introIndex--; renderIntro(); }
+  };
   $('terminal-close').onclick = closeTerminal;
   $('to-quiz').onclick = () => {
     $('learn-pane').classList.add('hidden');
@@ -381,6 +450,7 @@ function bindUI(): void {
     if (e.code === 'Tab') { e.preventDefault(); togglePanel('mission-board'); }
     if (e.code === 'KeyI') togglePanel('inventory-panel');
     if (e.code === 'KeyM') togglePanel('map-panel');
+    if (e.code === 'KeyL') openLearningPath();
     if (e.code === 'Escape') togglePanel('pause-panel');
   });
 }

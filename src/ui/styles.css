@@ -127,3 +127,34 @@ kbd { display: inline-block; font: 700 11px var(--mono); padding: 3px 7px; borde
 .quiz-feedback.bad { color:var(--bad); }
 .quiz-actions { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
 .terminal-center { position:relative; }
+
+/* ============ introduction ============ */
+.intro-card { width:min(680px,94vw); text-align:center; padding:34px 40px 32px; border:1px solid rgba(95,214,245,.3); border-radius:20px; background:linear-gradient(165deg, rgba(14,34,50,.96), rgba(6,16,25,.98)); box-shadow:0 30px 90px rgba(0,0,0,.6); animation:lessonIn .35s ease-out; }
+.intro-art { position:relative; height:150px; margin-bottom:14px; }
+.planet { position:absolute; left:50%; top:70%; width:180px; height:180px; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle at 35% 30%, #65d6a0, #1d5c48 60%, #0c2b25); box-shadow:0 0 60px rgba(80,200,150,.25); }
+.orbit { position:absolute; left:50%; top:70%; width:250px; height:80px; transform:translate(-50%,-50%) rotate(-18deg); border:1px solid rgba(150,230,255,.35); border-radius:50%; }
+.robot-silhouette { position:absolute; left:50%; top:28%; transform:translate(-50%,-50%); font-size:34px; color:#9df6ff; text-shadow:0 0 22px #5fd6f5; animation:float 3s ease-in-out infinite; }
+@keyframes float { 50% { transform:translate(-50%,-58%); } }
+.intro-card h2 { font-size:28px; margin:8px 0 12px; }
+.intro-card p { color:#bdD3e2; font-size:14px; line-height:1.75; min-height:72px; margin:0 0 18px; }
+.intro-dots { display:flex; gap:7px; justify-content:center; margin-bottom:22px; }
+.intro-dots i { width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.18); transition:.25s; }
+.intro-dots i.active { background:var(--cyan); box-shadow:0 0 12px var(--cyan); transform:scale(1.3); }
+.intro-actions { display:flex; gap:10px; justify-content:center; }
+
+/* ============ learning path graphic ============ */
+.path-card { width:min(980px,96vw); text-align:center; }
+.path-subtitle { color:var(--muted); font-size:13px; margin:0 0 28px; }
+.learning-path { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; position:relative; margin:0 0 26px; }
+.learning-path::before { content:''; position:absolute; left:8%; right:8%; top:44px; height:3px; background:linear-gradient(90deg, var(--cyan), rgba(95,214,245,.15)); border-radius:3px; z-index:0; }
+.path-node { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 8px; border:1px solid var(--line); border-radius:14px; background:rgba(12,26,38,.92); transition:.2s; }
+.path-node:hover { transform:translateY(-4px); border-color:rgba(95,214,245,.6); }
+.path-node.current { border-color:var(--cyan); box-shadow:0 0 24px rgba(95,214,245,.25); }
+.path-node.done { border-color:rgba(118,228,166,.45); }
+.path-icon { width:54px; height:54px; display:grid; place-items:center; border-radius:50%; font-size:22px; background:linear-gradient(145deg,#173b50,#0d2233); border:2px solid var(--cyan); color:#d8f6ff; }
+.path-node.done .path-icon { border-color:var(--good); color:var(--good); }
+.path-node b { font-size:12px; }
+.path-node small { font-size:10px; color:var(--muted); }
+.path-bar { width:100%; height:5px; border-radius:4px; background:rgba(255,255,255,.08); overflow:hidden; }
+.path-bar i { display:block; height:100%; background:linear-gradient(90deg,var(--cyan),var(--good)); }
+@media (max-width:800px) { .learning-path { grid-template-columns:repeat(3,1fr); } .learning-path::before { display:none; } }
