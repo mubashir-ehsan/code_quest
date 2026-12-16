@@ -46,6 +46,8 @@ export class Game {
   private terminal?: BABYLON.Mesh;
   private queue: ProgramStep[] = [];
   private queueDeadline = 0;
+  private labels: { mesh: BABYLON.AbstractMesh; el: HTMLDivElement }[] = [];
+  private shadows?: BABYLON.ShadowGenerator;
   private onProgramDone?: () => void;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -75,6 +77,7 @@ export class Game {
     const shadow = new BABYLON.ShadowGenerator(1024, sun);
     shadow.useBlurExponentialShadowMap = true;
     shadow.blurKernel = 24;
+    this.shadows = shadow;
     this.scene.shadowsEnabled = true;
 
     this.player = new BABYLON.TransformNode('QBotRoot', this.scene);
@@ -82,6 +85,7 @@ export class Game {
   }
 
   async init(): Promise<void> {
+    this.buildSky();
     this.buildTerrain();
     this.buildValley();
     await this.loadQBot();
@@ -97,85 +101,239 @@ export class Game {
     return m;
   }
 
+  private buildSky(): void {
+    BABYLON.Effect.ShadersStore['cqSkyVertexShader'] = `
+      precision highp float;
+      attribute vec3 position;
+      uniform mat4 worldViewProjection;
+      varying vec3 vPos;
+      void main() { vPos = position; gl_Position = worldViewProjection * vec4(position, 1.0); }`;
+    BABYLON.Effect.ShadersStore['cqSkyFragmentShader'] = `
+      precision highp float;
+      varying vec3 vPos;
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      void main() {
+        float h = normalize(vPos).y;
+        float t = clamp(pow(max(h, 0.0), 0.65), 0.0, 1.0);
+        vec3 col = mix(bottomColor, topColor, t);
+        col += vec3(0.12, 0.08, 0.03) * pow(max(h, 0.0), 12.0);
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+    const sky = BABYLON.MeshBuilder.CreateSphere('sky', { diameter: 600, segments: 24, sideOrientation: BABYLON.Mesh.BACKSIDE }, this.scene);
+    const mat = new BABYLON.ShaderMaterial('skyMat', this.scene,
+      { vertex: 'cqSky', fragment: 'cqSky' },
+      { attributes: ['position'], uniforms: ['worldViewProjection', 'topColor', 'bottomColor'] });
+    mat.setColor3('topColor', new BABYLON.Color3(0.26, 0.52, 0.78));
+    mat.setColor3('bottomColor', new BABYLON.Color3(0.78, 0.87, 0.91));
+    mat.backFaceCulling = false;
+    sky.material = mat;
+    sky.infiniteDistance = true;
+    sky.isPickable = false;
+    this.scene.fogColor = new BABYLON.Color3(0.72, 0.82, 0.88);
+  }
+
   private buildTerrain(): void {
-    const ground = BABYLON.MeshBuilder.CreateGround('valley', { width: 180, height: 180, subdivisions: 96 }, this.scene);
-    const positions = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind)!;
-    for (let i = 0; i < positions.length; i += 3) {
-      positions[i + 1] = heightAt(positions[i], positions[i + 2]);
+    const ground = BABYLON.MeshBuilder.CreateGround('valley', { width: 180, height: 180, subdivisions: 110 }, this.scene);
+    const pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind)!;
+    const colors: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], z = pos[i + 2];
+      pos[i + 1] = heightAt(x, z);
+      const n = Math.sin(x * 0.33 + 1.7) * Math.cos(z * 0.29 - 0.6) * 0.5 + 0.5;
+      const r = Math.hypot(x, z);
+      let cr = 0.20 + n * 0.10;
+      let cg = 0.34 + n * 0.13;
+      let cb = 0.17 + n * 0.05;
+      if (r > 70) { cr = 0.30; cg = 0.34; cb = 0.28; }
+      if (Math.abs(x + 16) < 3.4 && Math.abs(z) < 34) { cr = 0.28; cg = 0.42; cb = 0.52; }
+      colors.push(cr, cg, cb, 1);
     }
-    ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, positions);
+    ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
+    ground.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors);
     ground.convertToFlatShadedMesh();
     ground.receiveShadows = true;
-    ground.material = this.material('grass', [0.26, 0.42, 0.22], 0.95);
+    const gm = new BABYLON.StandardMaterial('groundMat', this.scene);
+    gm.diffuseColor = new BABYLON.Color3(1, 1, 1);
+    gm.specularColor = new BABYLON.Color3(0.03, 0.04, 0.03);
+    ground.material = gm;
 
-    const water = BABYLON.MeshBuilder.CreateGround('river', { width: 8, height: 180 }, this.scene);
-    water.position.set(-16, -0.35, 0);
-    const wm = this.material('water', [0.12, 0.42, 0.55], 0.18, 0.1);
-    wm.alpha = 0.78;
+    // worn paths through the valley
+    const dirt = new BABYLON.StandardMaterial('pathMat', this.scene);
+    dirt.diffuseColor = new BABYLON.Color3(0.42, 0.36, 0.25);
+    dirt.specularColor = new BABYLON.Color3(0, 0, 0);
+    for (const px of [3, -6]) {
+      const path = BABYLON.MeshBuilder.CreateGround('path', { width: 2.4, height: 62 }, this.scene);
+      path.position.set(px, heightAt(px, 0) + 0.03, 0);
+      path.material = dirt;
+      path.receiveShadows = true;
+    }
+
+    const water = BABYLON.MeshBuilder.CreateGround('river', { width: 7, height: 180 }, this.scene);
+    water.position.set(-16, -0.3, 0);
+    const wm = new BABYLON.StandardMaterial('waterMat', this.scene);
+    wm.diffuseColor = new BABYLON.Color3(0.12, 0.42, 0.56);
+    wm.specularColor = new BABYLON.Color3(0.8, 0.95, 1);
+    wm.specularPower = 64;
+    wm.alpha = 0.82;
     water.material = wm;
 
-    // distant mountains
-    const rock = this.material('rock', [0.28, 0.32, 0.3], 1);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const r = 105 + (i % 3) * 12;
-      const peak = BABYLON.MeshBuilder.CreateCylinder('peak', { diameterTop: 0, diameterBottom: 34 + (i % 4) * 8, height: 38 + (i % 5) * 9, tessellation: 7 }, this.scene);
-      peak.position.set(Math.cos(a) * r, 10 + heightAt(Math.cos(a) * r, Math.sin(a) * r), Math.sin(a) * r);
-      peak.material = rock;
+    // rocks and wildflowers for readable scale and detail
+    const rockMat = this.material('rock', [0.34, 0.36, 0.34], 1);
+    const rockSrc = BABYLON.MeshBuilder.CreatePolyhedron('rockSrc', { type: 1, size: 0.55 }, this.scene);
+    rockSrc.material = rockMat;
+    rockSrc.setEnabled(false);
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 80;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const inst = rockSrc.createInstance('rock' + i);
+      inst.position.set(x, heightAt(x, z) + 0.18, z);
+      inst.scaling.setAll(0.5 + Math.random());
+      inst.rotation.y = Math.random() * Math.PI;
+    }
+    const flowerMat = this.material('flower', [0.92, 0.82, 0.35], 0.9);
+    const flowerSrc = BABYLON.MeshBuilder.CreateSphere('flowerSrc', { diameter: 0.16, segments: 6 }, this.scene);
+    flowerSrc.material = flowerMat;
+    flowerSrc.setEnabled(false);
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, r = 10 + Math.random() * 45;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const inst = flowerSrc.createInstance('flower' + i);
+      inst.position.set(x, heightAt(x, z) + 0.12, z);
+    }
+
+    // distant mountain range
+    const mountain = this.material('mountain', [0.30, 0.36, 0.34], 1);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 110 + (i % 3) * 13;
+      const peak = BABYLON.MeshBuilder.CreateCylinder('peak', {
+        diameterTop: 0, diameterBottom: 36 + (i % 4) * 9,
+        height: 40 + (i % 5) * 10, tessellation: 7,
+      }, this.scene);
+      peak.position.set(Math.cos(a) * r, 8 + heightAt(Math.cos(a) * r, Math.sin(a) * r), Math.sin(a) * r);
+      peak.material = mountain;
+    }
+  }
+
+  private addLabel(mesh: BABYLON.AbstractMesh, text: string): void {
+    const el = document.createElement('div');
+    el.className = 'world-label';
+    el.textContent = text;
+    document.body.appendChild(el);
+    this.labels.push({ mesh, el });
+  }
+
+  private updateLabels(): void {
+    const viewport = this.camera.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight());
+    for (const label of this.labels) {
+      const distance = BABYLON.Vector3.Distance(this.player.position, label.mesh.position);
+      const p = BABYLON.Vector3.Project(
+        label.mesh.position.add(new BABYLON.Vector3(0, 1.5, 0)),
+        BABYLON.Matrix.Identity(),
+        this.scene.getTransformMatrix(),
+        viewport
+      );
+      const visible = distance < 26 && p.z > 0 && p.z < 1;
+      label.el.style.display = visible ? 'block' : 'none';
+      if (visible) {
+        label.el.style.left = `${p.x / (window.devicePixelRatio || 1)}px`;
+        label.el.style.top = `${p.y / (window.devicePixelRatio || 1)}px`;
+      }
     }
   }
 
   private buildValley(): void {
-    const bark = this.material('bark', [0.2, 0.13, 0.08], 1);
-    const leaves = this.material('leaves', [0.12, 0.35, 0.16], 0.95);
-    const trunk = BABYLON.MeshBuilder.CreateCylinder('trunk', { height: 3, diameterTop: 0.25, diameterBottom: 0.45, tessellation: 6 }, this.scene);
+    const bark = this.material('bark', [0.24, 0.15, 0.09], 1);
+    const foliageMats = [
+      this.material('pineA', [0.10, 0.30, 0.14], 0.95),
+      this.material('pineB', [0.13, 0.36, 0.17], 0.95),
+      this.material('pineC', [0.16, 0.41, 0.20], 0.95),
+    ];
+    const trunk = BABYLON.MeshBuilder.CreateCylinder('trunkSrc', { height: 2.6, diameterTop: 0.3, diameterBottom: 0.55, tessellation: 7 }, this.scene);
     trunk.material = bark;
-    trunk.position.y = 1.5;
-    const crown = BABYLON.MeshBuilder.CreateCylinder('crown', { height: 5, diameterTop: 0, diameterBottom: 3.6, tessellation: 8 }, this.scene);
-    crown.material = leaves;
-    crown.position.y = 4.4;
-    const tree = BABYLON.Mesh.MergeMeshes([trunk, crown], true, true, undefined, false, true)!;
-    tree.setEnabled(false);
-    for (let i = 0; i < 110; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 18 + Math.random() * 75;
+    trunk.position.y = 1.3;
+    trunk.setEnabled(false);
+    const layers = [
+      { h: 3.2, d: 4.4, y: 3.0 },
+      { h: 2.8, d: 3.5, y: 4.6 },
+      { h: 2.4, d: 2.5, y: 6.0 },
+    ];
+    const coneSources = layers.map((L, i) => {
+      const c = BABYLON.MeshBuilder.CreateCylinder('coneSrc' + i, { height: L.h, diameterTop: 0, diameterBottom: L.d, tessellation: 9 }, this.scene);
+      c.material = foliageMats[i];
+      c.position.y = L.y;
+      c.setEnabled(false);
+      return c;
+    });
+
+    for (let i = 0; i < 95; i++) {
+      const a = Math.random() * Math.PI * 2, r = 16 + Math.random() * 78;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.abs(x + 16) < 5 && Math.abs(z) < 30) continue;
-      const inst = tree.createInstance('tree' + i);
-      inst.position.set(x, heightAt(x, z), z);
-      inst.scaling.setAll(0.7 + Math.random() * 0.7);
-      inst.rotation.y = Math.random() * Math.PI;
+      if (Math.abs(x + 16) < 5 && Math.abs(z) < 32) continue;
+      const scale = 0.75 + Math.random() * 0.65;
+      const rot = Math.random() * Math.PI;
+      const y = heightAt(x, z);
+      const sources = [trunk, ...coneSources];
+      sources.forEach((src, k) => {
+        const inst = src.createInstance(`tree${i}_${k}`);
+        inst.position.set(x, y, z);
+        inst.scaling.setAll(scale);
+        inst.rotation.y = rot;
+        inst.receiveShadows = true;
+      });
     }
 
-    const metal = this.material('station', [0.38, 0.44, 0.45], 0.6, 0.5);
-    const station = BABYLON.MeshBuilder.CreateBox('station', { width: 10, height: 4, depth: 8 }, this.scene);
-    station.position.set(8, heightAt(8, -12) + 2, -12);
-    station.material = metal;
+    // research station with roof, windows, door and pipes
+    const wallMat = this.material('stationWall', [0.52, 0.56, 0.53], 0.8, 0.1);
+    const roofMat = this.material('stationRoof', [0.20, 0.28, 0.30], 0.7, 0.3);
+    const glowMat = this.material('windowGlow', [0.35, 0.28, 0.12], 0.4, 0.1, [1.0, 0.72, 0.30]);
+    const station = BABYLON.MeshBuilder.CreateBox('station', { width: 11, height: 4.2, depth: 8 }, this.scene);
+    station.position.set(8, heightAt(8, -14) + 2.1, -14);
+    station.material = wallMat;
     station.receiveShadows = true;
+    const roof = BABYLON.MeshBuilder.CreateCylinder('stationRoof', { diameterTop: 0, diameterBottom: 13, height: 2.4, tessellation: 4 }, this.scene);
+    roof.rotation.y = Math.PI / 4;
+    roof.scaling.z = 0.72;
+    roof.position.set(8, station.position.y + 3.1, -14);
+    roof.material = roofMat;
+    for (const wx of [-3, 0, 3]) {
+      const win = BABYLON.MeshBuilder.CreatePlane('window', { width: 1.5, height: 1.2 }, this.scene);
+      win.position.set(8 + wx, station.position.y + 0.5, -9.95);
+      win.material = glowMat;
+    }
+    const pipeMat = this.material('pipe', [0.38, 0.43, 0.42], 0.5, 0.6);
+    const pipe = BABYLON.MeshBuilder.CreateCylinder('pipe', { height: 3, diameter: 0.35, tessellation: 10 }, this.scene);
+    pipe.position.set(12.4, station.position.y + 1, -11);
+    pipe.material = pipeMat;
+    this.addLabel(station, 'RESEARCH STATION');
 
     const gate = BABYLON.MeshBuilder.CreateBox('gate', { width: 5, height: 4, depth: 0.35 }, this.scene);
     gate.position.set(0, heightAt(0, 12) + 2, 12);
-    gate.material = this.material('gate', [0.2, 0.45, 0.5], 0.4, 0.6, [0, 0.18, 0.22]);
+    gate.material = this.material('gate', [0.20, 0.45, 0.50], 0.4, 0.6, [0, 0.16, 0.20]);
     this.gate = gate;
+    this.addLabel(gate, 'LOCKED GATE');
     this.interactables.push({ id: 'gate', label: 'Locked Gate — requires programming', mesh: gate, action: () => this.onToast?.('Open the gate with a coding mission.', 'warn') });
 
-    const gen = BABYLON.MeshBuilder.CreateCylinder('generator', { diameter: 2.2, height: 2.4, tessellation: 10 }, this.scene);
+    const gen = BABYLON.MeshBuilder.CreateCylinder('generator', { diameter: 2.2, height: 2.4, tessellation: 12 }, this.scene);
     gen.position.set(-5, heightAt(-5, 6) + 1.2, 6);
-    gen.material = this.material('generator', [0.35, 0.38, 0.34], 0.55, 0.55);
+    gen.material = this.material('generator', [0.35, 0.39, 0.35], 0.55, 0.55);
     this.generator = gen;
+    this.addLabel(gen, 'GENERATOR');
     this.interactables.push({ id: 'generator', label: 'Inactive Generator — press E to program', mesh: gen, action: () => this.onToast?.('Write a program to activate the generator.', 'warn') });
 
     const term = BABYLON.MeshBuilder.CreateBox('terminal', { width: 1.6, height: 1.9, depth: 0.6 }, this.scene);
     term.position.set(3, heightAt(3, 5) + 1, 5);
-    term.material = this.material('terminal', [0.1, 0.24, 0.3], 0.35, 0.4, [0, 0.3, 0.4]);
+    term.material = this.material('terminal', [0.10, 0.24, 0.30], 0.35, 0.4, [0, 0.30, 0.40]);
     this.terminal = term;
+    this.addLabel(term, 'CODING TERMINAL');
     this.interactables.push({ id: 'terminal', label: 'Coding Terminal — press E to open', mesh: term, action: () => this.onToast?.('Terminal ready.', 'info') });
 
-    const crystalMat = this.material('crystal', [0.3, 0.85, 0.95], 0.2, 0.3, [0.1, 0.55, 0.7]);
+    const crystalMat = this.material('crystal', [0.30, 0.85, 0.95], 0.2, 0.3, [0.10, 0.55, 0.70]);
     const spots: [number, number][] = [[-3, 10], [6, 2], [-10, -4], [12, 9], [4, 16]];
     spots.forEach(([x, z], i) => {
-      const c = BABYLON.MeshBuilder.CreatePolyhedron('crystal' + i, { type: 1, size: 0.65 }, this.scene);
-      c.position.set(x, heightAt(x, z) + 0.7, z);
+      const c = BABYLON.MeshBuilder.CreatePolyhedron('crystal' + i, { type: 1, size: 0.7 }, this.scene);
+      c.position.set(x, heightAt(x, z) + 0.8, z);
       c.material = crystalMat;
       this.crystals.push(c);
     });
@@ -258,6 +416,7 @@ export class Game {
     this.camera.setTarget(new BABYLON.Vector3(this.player.position.x, this.player.position.y + 1.2, this.player.position.z));
 
     this.updateInteraction();
+    this.updateLabels();
     this.updateProgramQueue(dt);
   }
 
