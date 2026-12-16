@@ -3,6 +3,7 @@ import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import { Game } from './game/Game';
 import { runCpp } from './coding/engine';
 import { MISSIONS, getMission, simulate, type Mission } from './missions/missions';
+import { getQuiz, type QuizQuestion } from './missions/quiz';
 import { Progression } from './progression/Progression';
 import { audio } from './audio/Audio';
 import { gameplayStart, gameplayStop, happyTime, initCrazyGames } from './platform/crazygames';
@@ -19,6 +20,11 @@ const progression = new Progression();
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 let currentMission: Mission = getMission(progression.currentMission) ?? MISSIONS[0];
 let playing = false;
+let quiz: QuizQuestion[] = [];
+let quizIndex = 0;
+let quizSelected = -1;
+let quizPassed = false;
+let quizAwaitingNext = false;
 
 const game = new Game($<HTMLCanvasElement>('game-canvas'));
 
@@ -120,10 +126,92 @@ function openTerminal(mission: Mission = currentMission): void {
   $('mission-status').className = 'mission-status';
   $('lesson-title').textContent = mission.concept;
   $('lesson-text').textContent = `${mission.explanation} ${mission.instructions}`;
+  $('lesson-example').textContent = mission.starter;
+  quiz = getQuiz(mission);
+  quizIndex = 0;
+  quizSelected = -1;
+  quizPassed = false;
+  quizAwaitingNext = false;
+  prepareLearn();
   $('lesson-overlay').classList.remove('hidden');
   audio.play('ui');
   requestAnimationFrame(() => editor?.layout());
   gameplayStop();
+}
+
+function prepareLearn(): void {
+  $('learn-pane').classList.remove('hidden');
+  $('quiz-pane').classList.add('hidden');
+  $('step-learn').classList.add('active');
+  $('step-quiz').classList.remove('active');
+  $('step-code').classList.remove('active');
+}
+
+function renderQuestion(): void {
+  const q = quiz[quizIndex];
+  if (!q) return;
+  $('quiz-progress').textContent = `QUESTION ${quizIndex + 1} OF ${quiz.length}`;
+  $('quiz-question').textContent = q.question;
+  $('quiz-options').innerHTML = q.options
+    .map((option, i) => `<button class="quiz-option" data-index="${i}">${String.fromCharCode(65 + i)}. ${option}</button>`)
+    .join('');
+  $('quiz-options').querySelectorAll<HTMLButtonElement>('.quiz-option').forEach((btn) => {
+    btn.onclick = () => {
+      quizSelected = Number(btn.dataset.index);
+      $('quiz-options').querySelectorAll('.quiz-option').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      $('quiz-feedback').textContent = '';
+      $('quiz-feedback').className = 'quiz-feedback';
+    };
+  });
+  $('quiz-feedback').textContent = '';
+  $('quiz-feedback').className = 'quiz-feedback';
+  $('check-quiz').textContent = 'Check Answer';
+  $('check-quiz').classList.remove('hidden');
+  $('to-code').classList.add('hidden');
+  quizAwaitingNext = false;
+  $('step-learn').classList.remove('active');
+  $('step-quiz').classList.add('active');
+}
+
+function checkQuiz(): void {
+  const q = quiz[quizIndex];
+  if (!q) return;
+  if (quizAwaitingNext) {
+    if (quizIndex + 1 < quiz.length) {
+      quizIndex++;
+      quizSelected = -1;
+      renderQuestion();
+    } else {
+      quizPassed = true;
+      $('quiz-question').textContent = 'Great job! You understand the concept.';
+      $('quiz-options').innerHTML = '';
+      $('quiz-feedback').textContent = 'You are ready to write the code.';
+      $('quiz-feedback').className = 'quiz-feedback good';
+      $('check-quiz').classList.add('hidden');
+      $('to-code').classList.remove('hidden');
+      $('step-quiz').classList.remove('active');
+      $('step-code').classList.add('active');
+      audio.play('success');
+    }
+    return;
+  }
+  if (quizSelected < 0) {
+    $('quiz-feedback').textContent = 'Choose an answer first.';
+    $('quiz-feedback').className = 'quiz-feedback bad';
+    return;
+  }
+  if (quizSelected === q.answer) {
+    $('quiz-feedback').textContent = `✓ Correct! ${q.explanation}`;
+    $('quiz-feedback').className = 'quiz-feedback good';
+    $('check-quiz').textContent = quizIndex + 1 < quiz.length ? 'Next Question →' : 'Finish Quiz →';
+    quizAwaitingNext = true;
+    audio.play('success');
+  } else {
+    $('quiz-feedback').textContent = `✗ Not quite. ${q.explanation} Try again.`;
+    $('quiz-feedback').className = 'quiz-feedback bad';
+    audio.play('error');
+  }
 }
 
 function closeTerminal(): void {
@@ -133,6 +221,10 @@ function closeTerminal(): void {
 
 function runCode(): void {
   if (!editor) return;
+  if (!quizPassed) {
+    toast('Finish the lesson quiz before writing code.', 'warn');
+    return;
+  }
   const source = editor.getValue();
   audio.play('run');
   const result = runCpp(source, currentMission.functions, {
@@ -248,7 +340,14 @@ function bindUI(): void {
   $('btn-new').onclick = () => beginGame(false);
   $('btn-continue').onclick = () => beginGame(true);
   $('terminal-close').onclick = closeTerminal;
-  $('start-coding').onclick = () => {
+  $('to-quiz').onclick = () => {
+    $('learn-pane').classList.add('hidden');
+    $('quiz-pane').classList.remove('hidden');
+    renderQuestion();
+  };
+  $('back-to-learn').onclick = prepareLearn;
+  $('check-quiz').onclick = checkQuiz;
+  $('to-code').onclick = () => {
     $('lesson-overlay').classList.add('hidden');
     requestAnimationFrame(() => editor?.layout());
     toast('Now write your C++ solution and press RUN.', 'info');

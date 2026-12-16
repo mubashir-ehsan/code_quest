@@ -63,11 +63,31 @@
         </aside>
         <div class="terminal-center">
           <div id="lesson-overlay" class="lesson-overlay hidden">
-            <div class="lesson-card">
-              <div class="eyebrow">LESSON FIRST</div>
-              <h3 id="lesson-title">Concept</h3>
-              <p id="lesson-text"></p>
-              <button id="start-coding" class="btn primary">Start Coding</button>
+            <div class="lesson-shell">
+              <div class="lesson-steps">
+                <span id="step-learn" class="step active">① Learn</span>
+                <span id="step-quiz" class="step">② Quiz</span>
+                <span id="step-code" class="step">③ Code</span>
+              </div>
+              <div id="learn-pane">
+                <div class="eyebrow">LESSON</div>
+                <h3 id="lesson-title">Concept</h3>
+                <p id="lesson-text"></p>
+                <pre id="lesson-example"></pre>
+                <button id="to-quiz" class="btn primary">Take the Quiz →</button>
+              </div>
+              <div id="quiz-pane" class="hidden">
+                <div class="eyebrow">QUICK QUIZ</div>
+                <div id="quiz-progress" class="quiz-progress"></div>
+                <h3 id="quiz-question"></h3>
+                <div id="quiz-options" class="quiz-options"></div>
+                <div id="quiz-feedback" class="quiz-feedback"></div>
+                <div class="quiz-actions">
+                  <button id="check-quiz" class="btn primary">Check Answer</button>
+                  <button id="back-to-learn" class="btn ghost small">Back</button>
+                  <button id="to-code" class="btn primary hidden">Start Coding →</button>
+                </div>
+              </div>
             </div>
           </div>
           <div id="editor"></div>
