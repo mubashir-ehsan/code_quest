@@ -67,6 +67,10 @@ let introIndex = 0;
 function beginGame(continueSave: boolean): void {
   audio.init();
   if (continueSave) progression.load();
+  else {
+    progression.reset();
+    game.resetWorld();
+  }
   currentMission = getMission(progression.currentMission) ?? MISSIONS[0];
   if (!continueSave) {
     introIndex = 0;
@@ -463,7 +467,7 @@ boot().catch((err) => {
 
 // Debug handle for automated tests and development.
 (window as unknown as { CODE_QUEST: unknown }).CODE_QUEST = {
-  game, progression, openTerminal, runCode, MISSIONS, getMission,
+  game, progression, openTerminal, runCode, beginGame, MISSIONS, getMission,
   get editor() { return editor; },
   get mission() { return currentMission; },
 };

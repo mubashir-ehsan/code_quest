@@ -356,6 +356,20 @@ export class Game {
     }
   }
 
+  resetWorld(): void {
+    this.crystals.forEach((c) => c.setEnabled(true));
+    if (this.generator) {
+      (this.generator.material as BABYLON.PBRMaterial).emissiveColor = new BABYLON.Color3(0, 0, 0);
+    }
+    if (this.gate) this.gate.rotation.y = 0;
+    this.player.position.set(0, heightAt(0, 0), 0);
+    this.player.rotation.y = 0;
+    this.queue = [];
+    this.onProgramDone = undefined;
+    this.vy = 0;
+    this.grounded = true;
+  }
+
   getWorldState(): MissionWorldState {
     return {
       x: Math.round(this.player.position.x / 1.8),

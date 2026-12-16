@@ -19,7 +19,7 @@ Implemented and tested:
 - Missions: 20 defined (12 main progression + 8 optional challenges), with starter code, hints, rewards and success evaluators
 - Animated execution: Q-BOT walks, turns, collects crystals, activates the generator and opens the gate as the program runs
 - XP, level, energy crystals, inventory, mission board, world map and localStorage saves
-- Story introduction (3 slides) on New Game, main menu, **Learning Path** graphic showing six programming levels with progress, pause panel, mission-complete screen
+- Story introduction (3 slides) on New Game; **New Game fully resets XP, crystals, missions and the world**, while **Continue** restores the save, main menu, **Learning Path** graphic showing six programming levels with progress, pause panel, mission-complete screen
 - Procedural Web Audio ambience and UI/SFX
 - CrazyGames SDK adapter using only documented methods, safe when the SDK is absent
 

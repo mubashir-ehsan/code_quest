@@ -72,4 +72,14 @@ export class Progression {
   }
 
   hasSave(): boolean { return localStorage.getItem(KEY) !== null; }
+
+  reset(): void {
+    this.completed.clear();
+    this.xp = 0;
+    this.crystals = 0;
+    this.currentMission = 1;
+    this.inventory = { crystals: 0, repairKits: 2, components: 0 };
+    this.settings = { music: 0.5, sfx: 0.7, sensitivity: 1 };
+    localStorage.removeItem(KEY);
+  }
 }
