@@ -104,6 +104,24 @@ tests/cpp.test.ts   interpreter safety and language tests
 
 Player code is tokenized and interpreted. It never runs through `eval`, shell commands, network calls or unrestricted browser APIs. Only functions listed for the active mission can be called.
 
+## HTML5 / iframe submission
+
+For platform forms, select **HTML5** as the technology and **Externally hosted (iframe)** as the hosting method. The game is a static HTML5/WebGL build with no server-side code.
+
+Embed example:
+
+```html
+<iframe
+  src="https://mubashir-ehsan.github.io/code_quest/"
+  width="960" height="600"
+  allow="pointer-lock; fullscreen"
+  allowfullscreen
+  style="border:0">
+</iframe>
+```
+
+If a platform blocks pointer lock, dragging with the left mouse button still rotates the camera.
+
 ## Deployment
 
 `.github/workflows/deploy.yml` builds with Vite and publishes `dist/` to GitHub Pages. No build step is needed on hosting. All assets are local.

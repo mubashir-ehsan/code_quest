@@ -359,17 +359,45 @@ export class Game {
   }
 
   private bindInput(): void {
+    let draggingLook = false;
+    let lastX = 0;
+    let lastY = 0;
     window.addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'Space') e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
-    this.canvas.addEventListener('click', () => this.canvas.requestPointerLock?.());
-    document.addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement !== this.canvas) return;
-      this.yaw -= e.movementX * 0.0025;
-      this.pitch = BABYLON.Scalar.Clamp(this.pitch + e.movementY * 0.002, -0.6, 1.0);
+    window.addEventListener('blur', () => { this.keys.clear(); draggingLook = false; });
+
+    // Pointer lock is ideal, but some iframes block it. Fall back to drag-look.
+    this.canvas.addEventListener('click', () => {
+      try {
+        const promise = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+        promise?.catch?.(() => {});
+      } catch { /* iframe may deny pointer lock */ }
+    });
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 && document.pointerLockElement !== this.canvas) {
+        draggingLook = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+    });
+    window.addEventListener('pointerup', () => { draggingLook = false; });
+
+    document.addEventListener('pointermove', (e) => {
+      const locked = document.pointerLockElement === this.canvas;
+      let dx = e.movementX;
+      let dy = e.movementY;
+      if (!locked && draggingLook) {
+        dx = e.clientX - lastX;
+        dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+      if (!locked && !draggingLook) return;
+      this.yaw -= dx * 0.0025;
+      this.pitch = BABYLON.Scalar.Clamp(this.pitch + dy * 0.002, -0.6, 1.0);
     });
   }
 
