@@ -4,6 +4,12 @@ class AudioKit {
   private master?: GainNode;
   music = 0.35;
   sfx = 0.6;
+  muted = false;
+
+  setMuted(value: boolean): void {
+    this.muted = value;
+    if (this.master) this.master.gain.value = value ? 0 : 0.5;
+  }
 
   init(): void {
     if (this.ctx) { void this.ctx.resume(); return; }

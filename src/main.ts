@@ -6,7 +6,7 @@ import { MISSIONS, getMission, simulate, type Mission } from './missions/mission
 import { getQuiz, type QuizQuestion } from './missions/quiz';
 import { Progression } from './progression/Progression';
 import { audio } from './audio/Audio';
-import { gameplayStart, gameplayStop, happyTime, initCrazyGames } from './platform/crazygames';
+import { gameplayStart, gameplayStop, happyTime, initCrazyGames, reportProgress } from './platform/crazygames';
 
 (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
@@ -54,7 +54,7 @@ async function boot(): Promise<void> {
   $('loading').classList.add('hidden');
   $('main-menu').classList.remove('hidden');
   if (progression.hasSave()) $('btn-continue').classList.remove('hidden');
-  initCrazyGames();
+  void initCrazyGames();
 }
 
 const INTRO_SLIDES = [
@@ -334,6 +334,7 @@ function showCompletion(mission: Mission): void {
   $('complete-explanation').textContent = mission.explanation;
   $('complete-reward').textContent = `+${mission.reward.xp} XP  ·  +${mission.reward.crystals} 💎`;
   $('complete-panel').classList.remove('hidden');
+  reportProgress(Math.round((progression.completed.size / MISSIONS.length) * 100));
   advanceTimer = window.setTimeout(advanceAfterCompletion, 4500);
 }
 

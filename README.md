@@ -21,7 +21,7 @@ Implemented and tested:
 - XP, level, energy crystals, inventory, mission board, world map and localStorage saves
 - Story introduction (3 slides) on New Game; **New Game fully resets XP, crystals, missions and the world**, while **Continue** restores the save, main menu, **Learning Path** graphic showing six programming levels with progress, pause panel, mission-complete screen
 - Procedural Web Audio ambience and UI/SFX
-- CrazyGames SDK adapter using only documented methods, safe when the SDK is absent
+- CrazyGames HTML5 SDK v3 adapter: awaited `init()`, `loadingStart/Stop`, `gameplayStart/Stop`, `happytime()`, progress reporting, `muteAudio`, environment guard
 
 Still to do for the full commercial vision: remaining five regions, Q-BOT skins/upgrades UI, NPC dialogue system, settings screen, cloud saves, full audio library, LOD/occlusion optimisation and CrazyGames submission.
 

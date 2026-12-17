@@ -1,37 +1,77 @@
-/* CrazyGames SDK adapter — only calls documented methods, and is a no-op when unavailable. */
-interface CrazySDK {
-  init?: () => void;
-  game?: {
-    loadingComplete?: () => void;
-    gameplayStart?: () => void;
-    gameplayStop?: () => void;
-    happyTime?: () => void;
-  };
+/* CrazyGames HTML5 SDK v3 adapter — documented methods only.
+ * https://docs.crazygames.com/sdk/intro/
+ * https://docs.crazygames.com/sdk/game/
+ */
+import { audio } from '../../audio/Audio';
+
+let ready = false;
+let loadingStopped = false;
+const pending: Array<() => void> = [];
+
+function sdk() {
+  return (window as unknown as { CrazyGames?: { SDK?: any } }).CrazyGames?.SDK;
 }
 
-function sdk(): CrazySDK | undefined {
-  const w = window as unknown as { CrazyGames?: { SDK?: CrazySDK } };
-  return w.CrazyGames?.SDK;
+function usable(): boolean {
+  const env = sdk()?.environment;
+  return ready && (env === 'local' || env === 'crazygames');
 }
 
-export function initCrazyGames(): void {
+function queueOrRun(fn: () => void): void {
+  if (usable()) fn();
+  else if (!ready) pending.push(fn);
+}
+
+function applySettings(): void {
+  const s = sdk();
+  audio.setMuted(s?.game?.settings?.muteAudio === true);
+  s?.game?.addSettingsChangeListener?.((settings: { muteAudio?: boolean }) => {
+    audio.setMuted(settings?.muteAudio === true);
+  });
+}
+
+/** Must be awaited before any SDK call. Safe when the SDK is absent. */
+export async function initCrazyGames(): Promise<void> {
+  const s = sdk();
+  if (!s) return;
   try {
-    const s = sdk();
-    s?.init?.();
-    s?.game?.loadingComplete?.();
+    await s.init();
+    ready = true;
+    if (usable()) {
+      applySettings();
+      s.game?.loadingStart?.();
+      pending.splice(0).forEach((fn) => fn());
+    } else {
+      pending.length = 0;
+    }
   } catch (err) {
-    console.warn('CrazyGames SDK init skipped', err);
+    console.warn('CrazyGames SDK init failed', err);
   }
 }
 
+export function loadingComplete(): void {
+  queueOrRun(() => {
+    if (loadingStopped) return;
+    loadingStopped = true;
+    sdk()?.game?.loadingStop?.();
+  });
+}
+
 export function gameplayStart(): void {
-  try { sdk()?.game?.gameplayStart?.(); } catch { /* no-op */ }
+  queueOrRun(() => {
+    loadingComplete();
+    sdk()?.game?.gameplayStart?.();
+  });
 }
 
 export function gameplayStop(): void {
-  try { sdk()?.game?.gameplayStop?.(); } catch { /* no-op */ }
+  queueOrRun(() => sdk()?.game?.gameplayStop?.());
 }
 
 export function happyTime(): void {
-  try { sdk()?.game?.happyTime?.(); } catch { /* no-op */ }
+  queueOrRun(() => sdk()?.game?.happytime?.());
+}
+
+export function reportProgress(percent: number): void {
+  queueOrRun(() => sdk()?.game?.reportGameCompletedPercentage?.(Math.max(0, Math.min(100, percent))));
 }
