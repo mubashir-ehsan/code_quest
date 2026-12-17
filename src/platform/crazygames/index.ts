@@ -32,7 +32,11 @@ function applySettings(): void {
 
 /** Must be awaited before any SDK call. Safe when the SDK is absent. */
 export async function initCrazyGames(): Promise<void> {
-  const s = sdk();
+  let s = sdk();
+  for (let i = 0; i < 50 && !s; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    s = sdk();
+  }
   if (!s) return;
   try {
     await s.init();
